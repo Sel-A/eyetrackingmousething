@@ -40,7 +40,7 @@ def configFacialModel(taskDir):
 ##variables
 #pathways
 model_path_facialLandmark_directory = "models/face_landmarker.task"
-sample_photo_directory = "sampleimages/danhentschel_boingboing.jpg"
+sample_photo_directory = "sampleimages/danhentschel_normal.jpg"
 
 #images
 image = cv2.imread(sample_photo_directory)
@@ -64,7 +64,7 @@ with configFacialModel(model_path_facialLandmark_directory) as landmarker:
                         int(lm.y*(h))
                 ), 
                 1, 
-                (0,0,255), 
+                (255,0,255), 
                 -1
             )
 cv2.imshow("test",rgb_frame_nparray_copy)
