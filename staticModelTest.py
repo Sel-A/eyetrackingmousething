@@ -41,7 +41,6 @@ def configFacialModel(taskDir):
 #pathways
 model_path_facialLandmark_directory = "models/face_landmarker.task"
 sample_photo_directory = "sampleimages/danhentschel_normal.jpg"
-
 #images
 image = cv2.imread(sample_photo_directory)
 rgb_frame = mp.Image(image_format=mp.ImageFormat.SRGB, data=image)
