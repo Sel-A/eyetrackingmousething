@@ -2,6 +2,7 @@
 import cv2
 import mediapipe as mp
 import time
+import numpy as np
 
 #functions 
 def handle_results(result: mp.tasks.vision.FaceLandmarkerResult, output_image: mp.Image, timestamp_ms: int):
@@ -9,7 +10,6 @@ def handle_results(result: mp.tasks.vision.FaceLandmarkerResult, output_image: m
     #globally stores results in order to stop mediapipe from stalling itself
     global latestResult
     latestResult = result   
-
 def configModel(directory:str, callbackFunc):
     #configuring model options/path
     faceLandmarker_path = directory
@@ -36,9 +36,38 @@ def drawResults(result: mp.tasks.vision.FaceLandmarkerResult, f:cv2.typing.MatLi
                 1, (255,0,255),-1
             )
 def find3DGazeVector(result: mp.tasks.vision.FaceLandmarkerResult, indexes):
+    pass
+def findNormalizedCenters(result: mp.tasks.vision.FaceLandmarkerResult, indexes):
+    avgs = {
+        "left_eye":
+            {"contour":np.array([[0],[0],[1]], dtype='float64'),"iris":np.array([[0],[0],[1]], dtype='float64')},
+        "right_eye":
+            {"contour":np.array([[0],[0],[1]], dtype='float64'),"iris":np.array([[0],[0],[1]], dtype='float64')}
+    }
     for face in result.face_landmarks:
-        #finds the center of rotation for the eye
-        a = 1
+        #finds the center of rotation and iris for the both eyes
+        for i in indexes["left_eye"]["contour"]:
+            avgs["left_eye"]["contour"] += np.array(
+                [[face[i].x],[face[i].y],[0]]
+            )/len(indexes["left_eye"]["contour"])   
+        
+        for i in indexes["right_eye"]["contour"]:
+            avgs["right_eye"]["contour"] += np.array(
+                [[face[i].x],[face[i].y],[0]]
+            )/len(indexes["right_eye"]["contour"])   
+
+        for i in indexes["left_eye"]["iris"]:
+            avgs["left_eye"]["iris"] += np.array(
+                [[face[i].x],[face[i].y],[0]]
+            )/len(indexes["left_eye"]["iris"])   
+       
+        for i in indexes["right_eye"]["iris"]:
+            avgs["right_eye"]["iris"] += np.array(
+                [[face[i].x],[face[i].y],[0]]
+            )/len(indexes["right_eye"]["iris"])   
+    #returns a dict of the results
+    return avgs
+
 #variables
 latestResult = None
 facialLandmarkIndexes = {#figure out how to type hint this later
@@ -51,15 +80,27 @@ facialLandmarkIndexes = {#figure out how to type hint this later
         "iris":[474, 475, 476, 477]
     },
 }
+#intrinsic matrix (find more precise focal lengths later)
+focal_x, focal_y = 1980,1980
+resolution_w, resolution_h = 1920,1080
+skew = 0
+principalpoint_x,principalpoint_y = resolution_w/2,resolution_h/2 #assumed zero skew
+intrinsic_matrix = np.array(
+[
+    [1/focal_x,-skew/(focal_x*focal_y),(skew*principalpoint_y-principalpoint_x*focal_y)/(focal_y*focal_x)],
+    [0,1/focal_y,-principalpoint_y/focal_y],
+    [0,0,1]
+],dtype="float64")
+
 faceLandmarker_configured = configModel("models/face_landmarker.task", handle_results)
 cap: cv2.VideoCapture = cv2.VideoCapture(0,cv2.CAP_MSMF)
 
 #stream loop
 while True:
     #collecting info from the video stream
-    stream:tuple[bool, cv2.typing.MatLike] =  cap.read()
+    stream:tuple[bool, cv2.typing.MatLike] = cap.read()
     ret: bool = stream[0]
-    f: cv2.typing.MatLike = stream [1]
+    f: cv2.typing.MatLike = stream[1]
     #if theres an image to see
     if ret:
         #converting color systems
@@ -69,6 +110,7 @@ while True:
         faceLandmarker_configured.detect_async(frame, int((time.perf_counter())*1000))
         #echecking for/using results
         if latestResult is not None:
+            find3DGazeVector(latestResult, facialLandmarkIndexes)
             drawResults(latestResult, f)
 
     #kills stream after pressing esc 
